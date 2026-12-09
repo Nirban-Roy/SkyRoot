@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SkyRoot | Soil Monitoring System</title>
 <style>
-  :root{--bg:#f3f7f4;--card:#ffffff;--line:#dde6e0;--text:#17261d;--mute:#5d7064;--accent:#15803d;--bad:#dc2626;--warn:#b45309}
+  :root{--bg:#e3f3fc;--card:#ffffff;--line:#cfe6f5;--text:#17261d;--mute:#5d7064;--accent:#15803d;--bad:#dc2626;--warn:#b45309}
   *{box-sizing:border-box;margin:0;padding:0}
-  body{font-family:"Segoe UI",system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);padding:20px;min-height:100vh;-webkit-text-size-adjust:100%}
+  body{font-family:"Segoe UI",system-ui,-apple-system,sans-serif;background:linear-gradient(180deg,#cde9fb 0%,#e3f3fc 45%,#f1f9fd 100%) fixed;color:var(--text);padding:20px;min-height:100vh;-webkit-text-size-adjust:100%}
   .wrap{max-width:1200px;margin:0 auto}
   header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px}
-  h1{font-size:26px;user-select:none;-webkit-user-select:none}
+  h1{color:#0c4a6e;font-size:26px;user-select:none;-webkit-user-select:none}
   .sub{color:var(--mute);font-size:14px}
   .pill{border:1px solid var(--line);border-radius:99px;padding:6px 12px;background:var(--card);font-size:13px;white-space:nowrap}
   .banner{border-radius:14px;padding:12px 16px;margin-bottom:16px;font-size:14px;font-weight:600;border:1px solid}
@@ -19,7 +19,7 @@
   .banner.hide{display:none}
   .banner small{display:block;font-weight:400;margin-top:2px;color:var(--mute)}
   .nodes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:18px}
-  .node{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 1px 3px rgba(20,40,30,.06)}
+  .node{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 6px 18px rgba(2,132,199,.14)}
   .node.off .grid{opacity:.45}
   .node-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;gap:10px}
   .node h2{font-size:18px}
@@ -29,7 +29,7 @@
   .meta.live{color:var(--accent)}.meta.live::before{background:var(--accent)}
   .meta.dead{color:var(--bad)}.meta.dead::before{background:var(--bad)}
   .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-  .tile{border:1px solid var(--line);border-radius:12px;padding:11px;background:#fbfdfb}
+  .tile{border:1px solid var(--line);border-radius:14px;padding:11px;background:linear-gradient(135deg,#f4fafe,#e6f3fb)}
   .label{color:var(--mute);font-size:12px;min-height:30px}
   .value{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
   .value small{font-size:12px;color:var(--mute);font-weight:400;margin-left:3px}
@@ -37,12 +37,12 @@
   .bar i{display:block;height:100%;border-radius:9px;transition:width .6s}
   .chart{margin-top:14px}
   .chart .label{min-height:0;margin-bottom:4px}
-  svg{width:100%;height:70px;display:block;background:#fbfdfb;border:1px solid var(--line);border-radius:10px}
+  svg{width:100%;height:70px;display:block;background:#f0f8fd;border:1px solid var(--line);border-radius:12px}
   .ctl{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px}
   .ctl[hidden]{display:none}
   .row{display:flex;gap:8px;flex-wrap:wrap}
   .row+.row{margin-top:8px}
-  .row button{flex:1 1 90px;min-height:46px;background:#f6faf7;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font:inherit;font-size:14px;cursor:pointer;touch-action:manipulation}
+  .row button{flex:1 1 90px;min-height:46px;background:#eef7fd;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font:inherit;font-size:14px;cursor:pointer;touch-action:manipulation}
   .row button:active{transform:scale(.98)}
   .row button.sel{border-color:var(--accent);color:var(--accent);background:#ecfdf3;font-weight:700}
   @media(max-width:560px){body{padding:12px}h1{font-size:22px}.grid{grid-template-columns:repeat(2,1fr)}.value{font-size:24px}}
