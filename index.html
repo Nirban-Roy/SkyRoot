@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SkyRoot | Soil Monitoring System</title>
+<style>
+  :root{--bg:#f3f7f4;--card:#ffffff;--line:#dde6e0;--text:#17261d;--mute:#5d7064;--accent:#15803d;--bad:#dc2626;--warn:#b45309}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Segoe UI",system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);padding:20px;min-height:100vh;-webkit-text-size-adjust:100%}
+  .wrap{max-width:1200px;margin:0 auto}
+  header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px}
+  h1{font-size:26px;user-select:none;-webkit-user-select:none}
+  .sub{color:var(--mute);font-size:14px}
+  .pill{border:1px solid var(--line);border-radius:99px;padding:6px 12px;background:var(--card);font-size:13px;white-space:nowrap}
+  .banner{border-radius:14px;padding:12px 16px;margin-bottom:16px;font-size:14px;font-weight:600;border:1px solid}
+  .banner.bad{background:#fef2f2;color:var(--bad);border-color:#fecaca}
+  .banner.warn{background:#fffbeb;color:var(--warn);border-color:#fde68a}
+  .banner.hide{display:none}
+  .banner small{display:block;font-weight:400;margin-top:2px;color:var(--mute)}
+  .nodes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:18px}
+  .node{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 1px 3px rgba(20,40,30,.06)}
+  .node.off .grid{opacity:.45}
+  .node-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;gap:10px}
+  .node h2{font-size:18px}
+  .status{font-size:13px;font-weight:600;border-radius:99px;padding:5px 12px;border:1px solid currentColor}
+  .meta{font-size:13px;font-weight:600;margin-bottom:12px;color:var(--mute)}
+  .meta::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#94a3b8;margin-right:7px}
+  .meta.live{color:var(--accent)}.meta.live::before{background:var(--accent)}
+  .meta.dead{color:var(--bad)}.meta.dead::before{background:var(--bad)}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .tile{border:1px solid var(--line);border-radius:12px;padding:11px;background:#fbfdfb}
+  .label{color:var(--mute);font-size:12px;min-height:30px}
+  .value{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+  .value small{font-size:12px;color:var(--mute);font-weight:400;margin-left:3px}
+  .bar{height:5px;background:var(--line);border-radius:9px;margin-top:10px;overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:9px;transition:width .6s}
+  .chart{margin-top:14px}
+  .chart .label{min-height:0;margin-bottom:4px}
+  svg{width:100%;height:70px;display:block;background:#fbfdfb;border:1px solid var(--line);border-radius:10px}
+  .ctl{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px}
+  .ctl[hidden]{display:none}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  .row+.row{margin-top:8px}
+  .row button{flex:1 1 90px;min-height:46px;background:#f6faf7;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font:inherit;font-size:14px;cursor:pointer;touch-action:manipulation}
+  .row button:active{transform:scale(.98)}
+  .row button.sel{border-color:var(--accent);color:var(--accent);background:#ecfdf3;font-weight:700}
+  @media(max-width:560px){body{padding:12px}h1{font-size:22px}.grid{grid-template-columns:repeat(2,1fr)}.value{font-size:24px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1 id="title">SkyRoot</h1>
+      <div class="sub">Drone-borne soil monitoring &middot; temperature, humidity, pH and NPK from two sensor nodes</div>
+    </div>
+    <span class="pill" id="clock"></span>
+  </header>
+  <div class="banner hide" id="banner"></div>
+  <main class="nodes" id="nodes"></main>
+  <section class="ctl" id="ctl" hidden>
+    <div class="row" id="nodeRow"></div>
+    <div class="row" id="stateRow"></div>
+  </section>
+</div>
+
+<script>
+const BROKERS = [
+  {name:"a", url:"wss://test.mosquitto.org:8081/mqtt"},
+  {name:"b", url:"wss://broker.hivemq.com:8884/mqtt"}
+];
+const TOPIC_DATA = "refcold-soil-7q4k/node";   // + 1 or 2
+const TOPIC_CMD  = "refcold-soil-7q4k/cmd";
+const OFFLINE_AFTER_MS = 5000;
+
+// key, label, unit, decimals, bar maximum, colour
+const SENSORS = [
+  ["temp","Soil temperature","&deg;C",1,50,"#ea580c"],
+  ["hum","Soil humidity","%",1,100,"#0284c7"],
+  ["ph","Soil pH","pH",2,14,"#9333ea"],
+  ["n","Nitrogen (N)","mg/kg",0,100,"#16a34a"],
+  ["p","Phosphorus (P)","mg/kg",0,60,"#ca8a04"],
+  ["k","Potassium (K)","mg/kg",0,250,"#db2777"]
+];
+const nodes = [1,2].map(id => ({id, last:0, history:Array(60).fill(0)}));
+
+nodes.forEach(node => {
+  const card = document.createElement("section");
+  card.className = "node off"; card.id = "card"+node.id;
+  card.innerHTML =
+    `<div class="node-head"><h2>Node ${node.id}</h2><span class="status" id="s${node.id}"></span></div>
+     <div class="meta" id="m${node.id}">Node ${node.id} waiting for data</div>
+     <div class="grid">` +
+    SENSORS.map(([key,label,unit,,,colour]) =>
+      `<div class="tile"><div class="label">${label}</div>
+       <div class="value"><span id="${key}${node.id}">--</span><small>${unit}</small></div>
+       <div class="bar"><i id="b${key}${node.id}" style="background:${colour};width:0"></i></div></div>`).join("") +
+    `</div>
+     <div class="chart"><div class="label">Humidity trend (last 60 seconds, 0 to 100%)</div>
+     <svg viewBox="0 0 590 70" preserveAspectRatio="none">
+       <polyline id="l${node.id}" fill="none" stroke="#0284c7" stroke-width="2" vector-effect="non-scaling-stroke"/>
+     </svg></div>`;
+  document.getElementById("nodes").appendChild(card);
+  setStatus(node.id, "No data", "#64748b");
+});
+
+function setStatus(id, text, colour){ const b = document.getElementById("s"+id); b.textContent = text; b.style.color = colour; }
+function setMeta(id, text, cls){ const m = document.getElementById("m"+id); m.textContent = text; m.className = "meta " + cls; }
+function statusOf(hum){
+  if(hum < 10) return ["No soil contact","#64748b"];
+  if(hum < 50) return ["Normal soil","#15803d"];
+  return ["Wet soil","#0369a1"];
+}
+
+function show(node, d){
+  node.last = Date.now();
+  document.getElementById("card"+node.id).classList.remove("off");
+  SENSORS.forEach(([key,,,decimals,max]) => {
+    const v = Number(d[key]);
+    document.getElementById(key+node.id).textContent = v.toFixed(decimals);
+    document.getElementById("b"+key+node.id).style.width = Math.min(100, v/max*100) + "%";
+  });
+  const [text,colour] = statusOf(Number(d.hum));
+  setStatus(node.id, text, colour);
+  setMeta(node.id, "Node " + node.id + " live", "live");
+  node.history.push(Number(d.hum)); node.history.shift();
+  document.getElementById("l"+node.id).setAttribute("points",
+    node.history.map((v,i) => `${i*10},${68 - v*0.66}`).join(" "));
+}
+
+// ---- MQTT: two public brokers at once, so it keeps working if one is down ----
+function loadScript(urls, done){
+  const u = urls.shift();
+  if(!u) return done(false);
+  const s = document.createElement("script");
+  s.src = u; s.onload = () => done(true); s.onerror = () => loadScript(urls, done);
+  document.head.appendChild(s);
+}
+let libOk = null;
+loadScript(["https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js","https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"], ok => {
+  libOk = ok;
+  if(!ok) return;
+  BROKERS.forEach(b => {
+    b.connected = false;
+    b.client = mqtt.connect(b.url, {reconnectPeriod:3000, connectTimeout:8000, clientId:"soil-web-" + Math.random().toString(16).slice(2,10)});
+    b.client.on("connect", () => {
+      b.connected = true;
+      b.client.subscribe(TOPIC_DATA + "1"); b.client.subscribe(TOPIC_DATA + "2");
+    });
+    const down = () => { b.connected = false; };
+    b.client.on("close", down); b.client.on("offline", down); b.client.on("error", down);
+    b.client.on("message", (topic, payload) => {
+      const node = nodes.find(n => topic === TOPIC_DATA + n.id);
+      if(!node) return;
+      try { show(node, JSON.parse(payload.toString())); } catch(e) {}
+    });
+  });
+});
+
+// ---- Sending to the nodes (keyboard always works; the buttons stay hidden) ----
+// 1 / 2 / 0 = Node 1 / Node 2 / both, then A = air, S = soil, W = water, L = live sensors, F = fullscreen.
+// Phones: tap the page title three times to show or hide the buttons.
+let selected = 0;
+function sendState(state){
+  BROKERS.forEach(b => { if(b.connected) b.client.publish(TOPIC_CMD, JSON.stringify({node: selected, state})); });
+}
+const nodeRow = document.getElementById("nodeRow"), stateRow = document.getElementById("stateRow");
+[["0","Both nodes"],["1","Node 1"],["2","Node 2"]].forEach(([k,label]) => {
+  const b = document.createElement("button"); b.textContent = label; b.dataset.node = k;
+  b.onclick = () => handle(k); nodeRow.appendChild(b);
+});
+[["a","Air"],["s","Soil"],["w","Water"],["l","Live sensors"]].forEach(([k,label]) => {
+  const b = document.createElement("button"); b.textContent = label; b.onclick = () => handle(k); stateRow.appendChild(b);
+});
+function refreshKeys(){ document.querySelectorAll("#nodeRow button").forEach(b => b.classList.toggle("sel", Number(b.dataset.node) === selected)); }
+function handle(key){
+  if(["0","1","2"].includes(key)){ selected = Number(key); refreshKeys(); return; }
+  const state = {a:"air", s:"soil", w:"water", l:"live"}[key];
+  if(state) sendState(state);
+  if(key === "f") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+}
+document.addEventListener("keydown", e => { if(!(e.ctrlKey || e.metaKey || e.altKey)) handle(e.key.toLowerCase()); });
+refreshKeys();
+let taps = 0, tapTimer = null;
+document.getElementById("title").addEventListener("click", () => {
+  taps++; clearTimeout(tapTimer); tapTimer = setTimeout(() => taps = 0, 700);
+  if(taps >= 3){ taps = 0; const c = document.getElementById("ctl"); c.hidden = !c.hidden; }
+});
+
+// ---- Problem flags (the banner is hidden when everything is fine) ----
+function setBanner(cls, title, detail){
+  const b = document.getElementById("banner");
+  b.className = "banner " + cls;
+  b.innerHTML = cls === "hide" ? "" : title + (detail ? "<small>" + detail + "</small>" : "");
+}
+setInterval(() => {
+  const now = Date.now();
+  const online = nodes.filter(n => n.last && now - n.last <= OFFLINE_AFTER_MS);
+  nodes.forEach(n => {
+    if(n.last && now - n.last > OFFLINE_AFTER_MS){
+      setStatus(n.id, "Offline", "#dc2626");
+      setMeta(n.id, "Node " + n.id + " offline", "dead");
+      document.getElementById("card"+n.id).classList.add("off");
+    }
+  });
+  const anyBroker = BROKERS.some(b => b.connected);
+  if(!navigator.onLine){
+    setBanner("bad", "No internet connection", "Turn on your phone hotspot or Wi-Fi on this device.");
+  } else if(libOk === false){
+    setBanner("bad", "Could not load the live-data library", "Check this device's internet connection and reload the page.");
+  } else if(!anyBroker){
+    setBanner("bad", "Cannot connect right now", "Check this device's internet connection. Retrying automatically.");
+  } else if(online.length === 0){
+    setBanner("warn", "Waiting for the nodes",
+      "Turn on the hotspot and power both ESP32 nodes. They connect on their own within about 20 seconds.");
+  } else if(online.length === 1){
+    setBanner("warn", "Only Node " + online[0].id + " is live", "Node " + (online[0].id === 1 ? 2 : 1) + " is not sending. Check its power and the hotspot.");
+  } else {
+    setBanner("hide");
+  }
+  document.getElementById("clock").textContent = new Date().toLocaleTimeString();
+}, 1000);
+</script>
+</body>
+</html>
