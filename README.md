@@ -23,17 +23,27 @@ A live soil dashboard that shows temperature, humidity, pH and NPK from two ESP3
 ## 🔄 How it works
 
 ```mermaid
-flowchart LR
-    A(["Soil probes"]):::input --> B["ESP32 nodes"]:::process
-    B --> C["Public MQTT brokers"]:::data
-    C --> D[/"SkyRoot page"/]:::output
-    D -. commands .-> C
-    C -. commands .-> B
-    classDef input fill:#1D4ED8,stroke:#0B2A6F,color:#FFFFFF,stroke-width:2px,font-weight:bold
-    classDef process fill:#6D28D9,stroke:#3B0F7A,color:#FFFFFF,stroke-width:2px,font-weight:bold
-    classDef data fill:#047857,stroke:#023D2C,color:#FFFFFF,stroke-width:2px,font-weight:bold
-    classDef output fill:#B45309,stroke:#5C2A04,color:#FFFFFF,stroke-width:2px,font-weight:bold
+flowchart TD
+    P1(["Soil probes 1"]) --> N1["ESP32 Node 1"]
+    P2(["Soil probes 2"]) --> N2["ESP32 Node 2"]
+    N1 -->|"readings"| B[("MQTT broker on the drone")]
+    N2 -->|"readings"| B
+    B -->|"live data"| W[/"SkyRoot website"/]
+    B -->|"live data"| A[/"SkyRoot Android app"/]
+    W -. "commands" .-> B
+    B -. "commands" .-> N1
+    B -. "commands" .-> N2
+    classDef input fill:#1D4ED8,stroke:#0B2A6F,color:#FFFFFF,stroke-width:2px
+    classDef process fill:#6D28D9,stroke:#3B0F7A,color:#FFFFFF,stroke-width:2px
+    classDef data fill:#047857,stroke:#023D2C,color:#FFFFFF,stroke-width:2px
+    classDef output fill:#B45309,stroke:#5C2A04,color:#FFFFFF,stroke-width:2px
+    class P1,P2 input
+    class N1,N2 process
+    class B data
+    class W,A output
 ```
+
+In this demo the broker is a free public one (Mosquitto, with HiveMQ as backup) instead of a broker running on the drone. The website, and the Android app made for it, only read what the nodes publish.
 
 What is real and what is sample data:
 
